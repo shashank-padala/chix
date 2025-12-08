@@ -7,17 +7,19 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { ChannelSelector } from '@/components/ChannelSelector'
 import { ToneSelector } from '@/components/ToneSelector'
+import { PostSizeSelector } from '@/components/PostSizeSelector'
 import { ResultArea } from '@/components/ResultArea'
-import type { Channel, Tone } from '@/lib/openai/generate'
+import type { Channel, Tone, PostSize } from '@/lib/openai/generate'
 import { Loader2, Sparkles as SparklesIcon, Mic, Square, AlertCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 interface CreatePanelProps {
-  onGenerate: (context: string, channel: Channel, tone: Tone) => Promise<string>
+  onGenerate: (context: string, channel: Channel, tone: Tone, size: PostSize) => Promise<string>
   onAuthRequired?: () => void
   initialContext?: string
   initialChannel?: Channel
   initialTone?: Tone
+  initialSize?: PostSize
 }
 
 export function CreatePanel({
@@ -26,11 +28,13 @@ export function CreatePanel({
   initialContext = '',
   initialChannel,
   initialTone,
+  initialSize,
 }: CreatePanelProps) {
   const { user } = useAuth()
   const [context, setContext] = useState(initialContext)
   const [channel, setChannel] = useState<Channel | undefined>(initialChannel)
   const [tone, setTone] = useState<Tone | undefined>(initialTone)
+  const [size, setSize] = useState<PostSize | undefined>(initialSize || 'Medium')
   const [generatedContent, setGeneratedContent] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -56,13 +60,16 @@ export function CreatePanel({
     if (initialTone) {
       setTone(initialTone)
     }
-  }, [initialContext, initialChannel, initialTone])
+    if (initialSize) {
+      setSize(initialSize)
+    }
+  }, [initialContext, initialChannel, initialTone, initialSize])
 
   // Auto-retry generation after authentication
   useEffect(() => {
     const wasNotAuthenticated = !prevUserRef.current
     const isNowAuthenticated = !!user
-    const hasPendingGeneration = context && channel && tone && !generatedContent
+    const hasPendingGeneration = context && channel && tone && size && !generatedContent
 
     if (wasNotAuthenticated && isNowAuthenticated && hasPendingGeneration && !hasAutoRetriedRef.current && !loading) {
       hasAutoRetriedRef.current = true
@@ -73,7 +80,7 @@ export function CreatePanel({
 
     prevUserRef.current = user
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, context, channel, tone, generatedContent, loading])
+  }, [user, context, channel, tone, size, generatedContent, loading])
 
   // Cleanup on unmount
   useEffect(() => {
@@ -98,12 +105,16 @@ export function CreatePanel({
       setError('Please select a tone')
       return
     }
+    if (!size) {
+      setError('Please select a post size')
+      return
+    }
 
     setError(null)
     setLoading(true)
 
     try {
-      const content = await onGenerate(context, channel, tone)
+      const content = await onGenerate(context, channel, tone, size)
       setGeneratedContent(content)
       hasAutoRetriedRef.current = false
     } catch (err: any) {
@@ -115,7 +126,7 @@ export function CreatePanel({
   }
 
   const handleRegenerate = async () => {
-    if (!context || !channel || !tone) return
+    if (!context || !channel || !tone || !size) return
     await handleGenerate()
   }
 
@@ -336,6 +347,17 @@ export function CreatePanel({
           />
         </div>
 
+        <div className="space-y-2">
+          <Label htmlFor="size" className="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide">
+            Post Size
+          </Label>
+          <PostSizeSelector
+            value={size}
+            onValueChange={setSize}
+            disabled={loading || isRecording || isTranscribing}
+          />
+        </div>
+
         {error && !showPermissionHint && (
           <div className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/20 p-3 sm:p-4 rounded-xl border border-red-200 dark:border-red-900/50">
             {error}
@@ -344,7 +366,7 @@ export function CreatePanel({
 
         <Button
           onClick={handleGenerate}
-          disabled={loading || !context.trim() || !channel || !tone || isRecording || isTranscribing}
+          disabled={loading || !context.trim() || !channel || !tone || !size || isRecording || isTranscribing}
           className="w-full h-12 sm:h-14 text-sm sm:text-base font-semibold bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 hover:from-blue-700 hover:via-purple-700 hover:to-pink-700 text-white shadow-lg shadow-blue-500/25 hover:shadow-xl hover:shadow-blue-500/30 transition-all duration-200 touch-manipulation"
           size="lg"
         >

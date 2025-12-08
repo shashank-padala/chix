@@ -3,7 +3,7 @@
 import { useState, useCallback } from 'react'
 import { CreatePanel } from '@/components/CreatePanel'
 import { AuthModal } from '@/components/AuthModal'
-import type { Channel, Tone } from '@/lib/openai/generate'
+import type { Channel, Tone, PostSize } from '@/lib/openai/generate'
 import { Sparkles } from 'lucide-react'
 
 interface PendingGeneration {
@@ -19,14 +19,15 @@ export default function Home() {
   const handleGenerate = useCallback(async (
     context: string,
     channel: Channel,
-    tone: Tone
+    tone: Tone,
+    size: PostSize
   ): Promise<string> => {
     const response = await fetch('/api/generate', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ context, channel, tone }),
+      body: JSON.stringify({ context, channel, tone, size }),
     })
 
     if (!response.ok) {

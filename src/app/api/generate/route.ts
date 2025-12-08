@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { generateContent, type Channel, type Tone } from '@/lib/openai/generate'
+import { generateContent, type Channel, type Tone, type PostSize } from '@/lib/openai/generate'
 import { createClient } from '@/lib/supabase/server'
 
 export async function POST(request: NextRequest) {
@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
       )
     }
     
-    const { context, channel, tone } = body
+    const { context, channel, tone, size } = body
 
     // Validate input
     if (!context || typeof context !== 'string' || context.trim().length === 0) {
@@ -36,14 +36,14 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    if (!channel || !tone) {
+    if (!channel || !tone || !size) {
       return NextResponse.json(
-        { error: 'Channel and tone are required' },
+        { error: 'Channel, tone, and size are required' },
         { status: 400 }
       )
     }
 
-    // Validate channel and tone are valid
+    // Validate channel, tone, and size are valid
     const validChannels: Channel[] = [
       'Blog Article',
       'Twitter Post',
@@ -59,6 +59,11 @@ export async function POST(request: NextRequest) {
       'Viral / High-Hook',
       'Storytelling',
     ]
+    const validSizes: PostSize[] = [
+      'Short',
+      'Medium',
+      'Long',
+    ]
 
     if (!validChannels.includes(channel as Channel)) {
       return NextResponse.json(
@@ -70,6 +75,13 @@ export async function POST(request: NextRequest) {
     if (!validTones.includes(tone as Tone)) {
       return NextResponse.json(
         { error: 'Invalid tone' },
+        { status: 400 }
+      )
+    }
+
+    if (!validSizes.includes(size as PostSize)) {
+      return NextResponse.json(
+        { error: 'Invalid size' },
         { status: 400 }
       )
     }
@@ -90,6 +102,7 @@ export async function POST(request: NextRequest) {
         context: cleanedContext,
         channel: channel as Channel,
         tone: tone as Tone,
+        size: size as PostSize,
       })
     } catch (error: any) {
       console.error('OpenAI generation error:', error)
