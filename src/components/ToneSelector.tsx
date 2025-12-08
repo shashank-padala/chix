@@ -47,7 +47,7 @@ interface ToneSelectorProps {
 
 export function ToneSelector({ value, onValueChange, disabled }: ToneSelectorProps) {
   return (
-    <div className="flex flex-wrap gap-3">
+    <div className="flex flex-wrap gap-2 sm:gap-3">
       {TONES.map((tone) => {
         const isSelected = value === tone
         const colors = toneColors[tone]
@@ -58,15 +58,15 @@ export function ToneSelector({ value, onValueChange, disabled }: ToneSelectorPro
             onClick={() => !disabled && onValueChange(tone)}
             disabled={disabled}
             className={cn(
-              "flex items-center gap-2 px-4 py-3 rounded-full border-2 transition-all duration-200 font-medium text-sm",
-              "hover:scale-105 active:scale-95",
+              "flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 sm:py-3 rounded-full border-2 transition-all duration-200 font-medium text-xs sm:text-sm touch-manipulation min-h-[44px]",
+              "active:scale-95",
               isSelected
                 ? `border-current ${colors.selected} shadow-md`
-                : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700"
+                : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 active:border-slate-300 dark:active:border-slate-700"
             )}
           >
-            <span className={cn("w-2 h-2 rounded-full", colors.dot)} />
-            <span>{tone}</span>
+            <span className={cn("w-2 h-2 rounded-full flex-shrink-0", colors.dot)} />
+            <span className="whitespace-nowrap">{tone}</span>
           </button>
         )
       })}

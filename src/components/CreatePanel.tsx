@@ -35,96 +35,14 @@ export function CreatePanel({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [isRecording, setIsRecording] = useState(false)
-  const [isSpeechSupported, setIsSpeechSupported] = useState(false)
+  const [isTranscribing, setIsTranscribing] = useState(false)
+  const [recordingTime, setRecordingTime] = useState(0)
   const hasAutoRetriedRef = useRef(false)
   const prevUserRef = useRef(user)
-  const recognitionRef = useRef<any>(null)
-  const interimTranscriptRef = useRef('')
-
-  // Check if speech recognition is supported
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
-      setIsSpeechSupported(!!SpeechRecognition)
-    }
-  }, [])
-
-  // Initialize speech recognition
-  useEffect(() => {
-    if (typeof window !== 'undefined' && isSpeechSupported) {
-      const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
-      const recognition = new SpeechRecognition()
-      
-      recognition.continuous = true
-      recognition.interimResults = true
-      recognition.lang = 'en-US'
-
-      recognition.onstart = () => {
-        setIsRecording(true)
-        interimTranscriptRef.current = ''
-      }
-
-      recognition.onresult = (event: any) => {
-        let interimTranscript = ''
-        let finalTranscript = ''
-
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          const transcript = event.results[i][0].transcript
-          if (event.results[i].isFinal) {
-            finalTranscript += transcript + ' '
-          } else {
-            interimTranscript += transcript
-          }
-        }
-
-        interimTranscriptRef.current = interimTranscript
-        setContext((prev) => {
-          const currentText = prev.trim()
-          const newText = currentText ? `${currentText} ${finalTranscript}` : finalTranscript
-          return newText.trim()
-        })
-      }
-
-      recognition.onerror = (event: any) => {
-        console.error('Speech recognition error:', event.error)
-        if (event.error === 'no-speech') {
-          // User stopped speaking, that's okay
-        } else if (event.error === 'audio-capture') {
-          setError('No microphone found. Please check your microphone settings.')
-        } else if (event.error === 'not-allowed') {
-          setError('Microphone permission denied. Please allow microphone access.')
-        } else {
-          setError('Speech recognition error. Please try again.')
-        }
-        setIsRecording(false)
-      }
-
-      recognition.onend = () => {
-        setIsRecording(false)
-        // If there's interim text, add it to the context
-        if (interimTranscriptRef.current) {
-          setContext((prev) => {
-            const currentText = prev.trim()
-            const newText = currentText ? `${currentText} ${interimTranscriptRef.current}` : interimTranscriptRef.current
-            return newText.trim()
-          })
-          interimTranscriptRef.current = ''
-        }
-      }
-
-      recognitionRef.current = recognition
-    }
-
-    return () => {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.stop()
-        } catch (e) {
-          // Ignore errors when stopping
-        }
-      }
-    }
-  }, [isSpeechSupported])
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
+  const audioChunksRef = useRef<Blob[]>([])
+  const streamRef = useRef<MediaStream | null>(null)
+  const timerRef = useRef<NodeJS.Timeout | null>(null)
 
   // Update state when initial values change (e.g., from pending generation)
   useEffect(() => {
@@ -155,6 +73,16 @@ export function CreatePanel({
     prevUserRef.current = user
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, context, channel, tone, generatedContent, loading])
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      stopRecording()
+      if (timerRef.current) {
+        clearInterval(timerRef.current)
+      }
+    }
+  }, [])
 
   const handleGenerate = async () => {
     if (!context.trim()) {
@@ -190,24 +118,95 @@ export function CreatePanel({
     await handleGenerate()
   }
 
-  const startRecording = () => {
-    if (recognitionRef.current && !isRecording) {
-      try {
-        recognitionRef.current.start()
-      } catch (e) {
-        console.error('Error starting recognition:', e)
+  const startRecording = async () => {
+    try {
+      setError(null)
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      streamRef.current = stream
+
+      const mediaRecorder = new MediaRecorder(stream, {
+        mimeType: MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4',
+      })
+
+      audioChunksRef.current = []
+
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          audioChunksRef.current.push(event.data)
+        }
+      }
+
+      mediaRecorder.onstop = async () => {
+        if (audioChunksRef.current.length > 0) {
+          setIsTranscribing(true)
+          try {
+            const audioBlob = new Blob(audioChunksRef.current, { type: mediaRecorder.mimeType })
+            const formData = new FormData()
+            formData.append('audio', audioBlob, 'recording.webm')
+
+            const response = await fetch('/api/transcribe', {
+              method: 'POST',
+              body: formData,
+            })
+
+            if (!response.ok) {
+              const data = await response.json()
+              throw new Error(data.error || 'Failed to transcribe audio')
+            }
+
+            const data = await response.json()
+            if (data.text) {
+              setContext((prev) => {
+                const currentText = prev.trim()
+                const newText = currentText ? `${currentText} ${data.text}` : data.text
+                return newText.trim()
+              })
+            }
+          } catch (err: any) {
+            setError(err.message || 'Failed to transcribe audio. Please try again.')
+          } finally {
+            setIsTranscribing(false)
+          }
+        }
+
+        // Stop all tracks
+        if (streamRef.current) {
+          streamRef.current.getTracks().forEach((track) => track.stop())
+          streamRef.current = null
+        }
+      }
+
+      mediaRecorderRef.current = mediaRecorder
+      mediaRecorder.start()
+      setIsRecording(true)
+      setRecordingTime(0)
+
+      // Start timer
+      timerRef.current = setInterval(() => {
+        setRecordingTime((prev) => prev + 1)
+      }, 1000)
+    } catch (err: any) {
+      console.error('Error starting recording:', err)
+      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+        setError('Microphone permission denied. Please allow microphone access in your browser settings.')
+      } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+        setError('No microphone found. Please check your device settings.')
+      } else {
         setError('Failed to start recording. Please try again.')
       }
+      setIsRecording(false)
     }
   }
 
   const stopRecording = () => {
-    if (recognitionRef.current && isRecording) {
-      try {
-        recognitionRef.current.stop()
-      } catch (e) {
-        console.error('Error stopping recognition:', e)
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop()
+      setIsRecording(false)
+      if (timerRef.current) {
+        clearInterval(timerRef.current)
+        timerRef.current = null
       }
+      setRecordingTime(0)
     }
   }
 
@@ -219,51 +218,48 @@ export function CreatePanel({
     }
   }
 
-  return (
-    <div className="space-y-8">
-      {!generatedContent && (
-        <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-500 to-purple-600 mb-4 shadow-lg shadow-blue-500/25">
-            <SparklesIcon className="h-8 w-8 text-white" />
-          </div>
-          <h3 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Ready to create</h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-            Enter your thoughts below, pick a channel and tone, then hit generate to see magic happen.
-          </p>
-        </div>
-      )}
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60)
+    const secs = seconds % 60
+    return `${mins}:${secs.toString().padStart(2, '0')}`
+  }
 
-      <div className="space-y-6">
+  return (
+    <div className="space-y-4 sm:space-y-6">
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="context" className="text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <Label htmlFor="context" className="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide">
               Your Thoughts
             </Label>
-            {isSpeechSupported && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={toggleRecording}
-                disabled={loading}
-                className={cn(
-                  "gap-2",
-                  isRecording && "bg-red-50 dark:bg-red-950/20 border-red-500 text-red-600 dark:text-red-400 animate-pulse"
-                )}
-              >
-                {isRecording ? (
-                  <>
-                    <Square className="h-4 w-4" />
-                    Stop Recording
-                  </>
-                ) : (
-                  <>
-                    <Mic className="h-4 w-4" />
-                    Voice Input
-                  </>
-                )}
-              </Button>
-            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={toggleRecording}
+              disabled={loading || isTranscribing}
+              className={cn(
+                "gap-2 w-full sm:w-auto min-h-[44px] touch-manipulation",
+                isRecording && "bg-red-50 dark:bg-red-950/20 border-red-500 text-red-600 dark:text-red-400"
+              )}
+            >
+              {isRecording ? (
+                <>
+                  <Square className="h-4 w-4" />
+                  <span>Stop ({formatTime(recordingTime)})</span>
+                </>
+              ) : isTranscribing ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>Transcribing...</span>
+                </>
+              ) : (
+                <>
+                  <Mic className="h-4 w-4" />
+                  <span className="hidden sm:inline">Voice Input</span>
+                  <span className="sm:hidden">Record</span>
+                </>
+              )}
+            </Button>
           </div>
           <div className="relative">
             <Textarea
@@ -271,55 +267,53 @@ export function CreatePanel({
               value={context}
               onChange={(e) => setContext(e.target.value)}
               placeholder="Dump your thoughts here... messy is okay. What happened today? What are you thinking about? What do you want to share?"
-              className="min-h-[200px] resize-none text-base bg-slate-50 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800 focus:border-blue-500 dark:focus:border-blue-500 focus:ring-blue-500/20 pr-12"
-              disabled={loading}
+              className="min-h-[180px] sm:min-h-[200px] resize-none text-sm sm:text-base bg-slate-50 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800 focus:border-blue-500 dark:focus:border-blue-500 focus:ring-blue-500/20 pr-12"
+              disabled={loading || isRecording || isTranscribing}
             />
             {isRecording && (
               <div className="absolute top-3 right-3 flex items-center gap-2">
                 <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
-                <span className="text-xs text-red-600 dark:text-red-400 font-medium">Recording...</span>
+                <span className="text-xs text-red-600 dark:text-red-400 font-medium hidden sm:inline">Recording...</span>
               </div>
             )}
           </div>
-          {isSpeechSupported && (
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              💡 Tip: Click "Voice Input" to speak your thoughts instead of typing
-            </p>
-          )}
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            💡 Tip: Tap "Record" to speak your thoughts instead of typing
+          </p>
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="channel" className="text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide">
+          <Label htmlFor="channel" className="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide">
             Channel
           </Label>
           <ChannelSelector
             value={channel}
             onValueChange={setChannel}
-            disabled={loading || isRecording}
+            disabled={loading || isRecording || isTranscribing}
           />
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="tone" className="text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide">
+          <Label htmlFor="tone" className="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide">
             Tone / Vibe
           </Label>
           <ToneSelector
             value={tone}
             onValueChange={setTone}
-            disabled={loading || isRecording}
+            disabled={loading || isRecording || isTranscribing}
           />
         </div>
 
         {error && (
-          <div className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/20 p-4 rounded-xl border border-red-200 dark:border-red-900/50">
+          <div className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/20 p-3 sm:p-4 rounded-xl border border-red-200 dark:border-red-900/50">
             {error}
           </div>
         )}
 
         <Button
           onClick={handleGenerate}
-          disabled={loading || !context.trim() || !channel || !tone || isRecording}
-          className="w-full h-14 text-base font-semibold bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 hover:from-blue-700 hover:via-purple-700 hover:to-pink-700 text-white shadow-lg shadow-blue-500/25 hover:shadow-xl hover:shadow-blue-500/30 transition-all duration-200"
+          disabled={loading || !context.trim() || !channel || !tone || isRecording || isTranscribing}
+          className="w-full h-12 sm:h-14 text-sm sm:text-base font-semibold bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 hover:from-blue-700 hover:via-purple-700 hover:to-pink-700 text-white shadow-lg shadow-blue-500/25 hover:shadow-xl hover:shadow-blue-500/30 transition-all duration-200 touch-manipulation"
           size="lg"
         >
           {loading ? (
@@ -336,7 +330,7 @@ export function CreatePanel({
         </Button>
 
         {generatedContent && (
-          <div className="mt-8 pt-8 border-t border-slate-200 dark:border-slate-800">
+          <div className="mt-6 sm:mt-8 pt-6 sm:pt-8 border-t border-slate-200 dark:border-slate-800">
             <ResultArea
               content={generatedContent}
               channel={channel}

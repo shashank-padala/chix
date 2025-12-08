@@ -82,19 +82,19 @@ export default function Home() {
       />
       
       {/* Hero Section with Integrated Form */}
-      <section className="relative overflow-hidden pt-12 pb-20 px-4 sm:px-6 lg:px-8">
+      <section className="relative overflow-hidden pt-6 sm:pt-12 pb-12 sm:pb-20 px-4 sm:px-6 lg:px-8">
         <div className="max-w-5xl mx-auto">
           {/* Header */}
-          <div className="text-center mb-12">
-            <div className="inline-flex items-center gap-2 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-lg shadow-blue-500/25">
-                <Sparkles className="h-5 w-5 text-white" />
+          <div className="text-center mb-6 sm:mb-12">
+            <div className="inline-flex items-center gap-2 mb-3 sm:mb-4">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-lg shadow-blue-500/25">
+                <Sparkles className="h-4 w-4 sm:h-5 sm:w-5 text-white" />
               </div>
-              <span className="text-2xl font-bold bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">
+              <span className="text-xl sm:text-2xl font-bold bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">
                 chix
               </span>
             </div>
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight mb-4">
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl xl:text-6xl font-bold tracking-tight mb-3 sm:mb-4 px-2">
               <span className="bg-gradient-to-r from-slate-900 via-blue-900 to-purple-900 dark:from-white dark:via-blue-100 dark:to-purple-100 bg-clip-text text-transparent">
                 Turn your thoughts
               </span>
@@ -103,13 +103,13 @@ export default function Home() {
                 into viral content
               </span>
             </h1>
-            <p className="text-lg sm:text-xl text-slate-600 dark:text-slate-300 max-w-2xl mx-auto">
+            <p className="text-base sm:text-lg lg:text-xl text-slate-600 dark:text-slate-300 max-w-2xl mx-auto px-2">
               Dump your raw ideas. We'll turn them into polished posts for Twitter, LinkedIn, Instagram, and more.
             </p>
           </div>
 
           {/* Content Creation Form */}
-          <div className="bg-gradient-to-br from-slate-100 via-blue-50/50 to-purple-50/50 dark:from-slate-800 dark:via-slate-900/50 dark:to-slate-800 backdrop-blur-xl rounded-3xl border border-slate-300/50 dark:border-slate-700/50 shadow-2xl shadow-blue-500/10 p-6 sm:p-8 lg:p-10">
+          <div className="bg-gradient-to-br from-slate-100 via-blue-50/50 to-purple-50/50 dark:from-slate-800 dark:via-slate-900/50 dark:to-slate-800 backdrop-blur-xl rounded-2xl sm:rounded-3xl border border-slate-300/50 dark:border-slate-700/50 shadow-2xl shadow-blue-500/10 p-4 sm:p-6 lg:p-8 xl:p-10">
             <CreatePanel
               onGenerate={handleGenerate}
               onAuthRequired={handleAuthRequired}
