@@ -4,7 +4,7 @@ import { useState, useCallback } from 'react'
 import { CreatePanel } from '@/components/CreatePanel'
 import { AuthModal } from '@/components/AuthModal'
 import type { Channel, Tone } from '@/lib/openai/generate'
-import { Sparkles, Zap, Wand2, Rocket } from 'lucide-react'
+import { Sparkles } from 'lucide-react'
 
 interface PendingGeneration {
   context: string
@@ -74,104 +74,42 @@ export default function Home() {
   }, [pendingGeneration])
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-background via-background to-muted/20">
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-blue-50/30 to-purple-50/20 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
       <AuthModal
         open={authModalOpen}
         onOpenChange={setAuthModalOpen}
         onSuccess={handleAuthSuccess}
       />
       
-      {/* Hero Section */}
-      <section className="relative overflow-hidden pt-20 pb-16 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-4xl mx-auto text-center">
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 text-primary text-sm font-medium mb-6">
-            <Sparkles className="h-4 w-4" />
-            <span>AI-Powered Content Creation</span>
-          </div>
-          
-          <h1 className="text-5xl sm:text-6xl lg:text-7xl font-bold tracking-tight mb-6 bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-            Transform Your Thoughts
-            <br />
-            Into Perfect Content
-          </h1>
-          
-          <p className="text-xl sm:text-2xl text-muted-foreground mb-8 max-w-2xl mx-auto leading-relaxed">
-            Dump your raw ideas. We'll turn them into polished posts for Twitter, LinkedIn, Instagram, and more.
-            <span className="block mt-2 text-lg">No sign-up required. Start creating in seconds.</span>
-          </p>
-
-          <div className="flex flex-wrap items-center justify-center gap-4 text-sm text-muted-foreground mb-12">
-            <div className="flex items-center gap-2">
-              <Zap className="h-4 w-4 text-primary" />
-              <span>Instant generation</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Wand2 className="h-4 w-4 text-primary" />
-              <span>Multiple platforms</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Rocket className="h-4 w-4 text-primary" />
-              <span>Zero friction</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Features Section */}
-      <section className="py-16 px-4 sm:px-6 lg:px-8 bg-muted/30">
-        <div className="max-w-6xl mx-auto">
+      {/* Hero Section with Integrated Form */}
+      <section className="relative overflow-hidden pt-12 pb-20 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-5xl mx-auto">
+          {/* Header */}
           <div className="text-center mb-12">
-            <h2 className="text-3xl sm:text-4xl font-bold mb-4">Why Choose Chix?</h2>
-            <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-              The fastest way to turn your thoughts into shareable content
+            <div className="inline-flex items-center gap-2 mb-4">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-lg shadow-blue-500/25">
+                <Sparkles className="h-5 w-5 text-white" />
+              </div>
+              <span className="text-2xl font-bold bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">
+                chix
+              </span>
+            </div>
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight mb-4">
+              <span className="bg-gradient-to-r from-slate-900 via-blue-900 to-purple-900 dark:from-white dark:via-blue-100 dark:to-purple-100 bg-clip-text text-transparent">
+                Turn your thoughts
+              </span>
+              <br />
+              <span className="bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">
+                into viral content
+              </span>
+            </h1>
+            <p className="text-lg sm:text-xl text-slate-600 dark:text-slate-300 max-w-2xl mx-auto">
+              Dump your raw ideas. We'll turn them into polished posts for Twitter, LinkedIn, Instagram, and more.
             </p>
           </div>
 
-          <div className="grid md:grid-cols-3 gap-8">
-            <div className="p-6 rounded-lg bg-background border border-border shadow-sm hover:shadow-md transition-shadow">
-              <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center mb-4">
-                <Zap className="h-6 w-6 text-primary" />
-              </div>
-              <h3 className="text-xl font-semibold mb-2">Lightning Fast</h3>
-              <p className="text-muted-foreground">
-                Generate polished content in seconds. No waiting, no delays. Just pure speed.
-              </p>
-            </div>
-
-            <div className="p-6 rounded-lg bg-background border border-border shadow-sm hover:shadow-md transition-shadow">
-              <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center mb-4">
-                <Wand2 className="h-6 w-6 text-primary" />
-              </div>
-              <h3 className="text-xl font-semibold mb-2">Multiple Platforms</h3>
-              <p className="text-muted-foreground">
-                Create content for Twitter, LinkedIn, Instagram, blogs, and more. All in one place.
-              </p>
-            </div>
-
-            <div className="p-6 rounded-lg bg-background border border-border shadow-sm hover:shadow-md transition-shadow">
-              <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center mb-4">
-                <Rocket className="h-6 w-6 text-primary" />
-              </div>
-              <h3 className="text-xl font-semibold mb-2">Zero Friction</h3>
-              <p className="text-muted-foreground">
-                No sign-up required. No credit card. Just start creating immediately.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Content Creation Section */}
-      <section className="py-16 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-4xl mx-auto">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl sm:text-4xl font-bold mb-4">Start Creating Now</h2>
-            <p className="text-lg text-muted-foreground">
-              Your thoughts, transformed. Your voice, amplified.
-            </p>
-          </div>
-
-          <div className="bg-background rounded-2xl border border-border shadow-xl p-6 sm:p-8 lg:p-10">
+          {/* Content Creation Form */}
+          <div className="bg-gradient-to-br from-slate-100 via-blue-50/50 to-purple-50/50 dark:from-slate-800 dark:via-slate-900/50 dark:to-slate-800 backdrop-blur-xl rounded-3xl border border-slate-300/50 dark:border-slate-700/50 shadow-2xl shadow-blue-500/10 p-6 sm:p-8 lg:p-10">
             <CreatePanel
               onGenerate={handleGenerate}
               onAuthRequired={handleAuthRequired}
@@ -184,9 +122,9 @@ export default function Home() {
       </section>
 
       {/* Footer */}
-      <footer className="py-12 px-4 sm:px-6 lg:px-8 border-t border-border mt-16">
+      <footer className="py-8 px-4 sm:px-6 lg:px-8 border-t border-slate-200/50 dark:border-slate-800/50">
         <div className="max-w-6xl mx-auto text-center">
-          <p className="text-muted-foreground">
+          <p className="text-slate-500 dark:text-slate-400 text-sm">
             Made with ❤️ for content creators who value speed and quality
           </p>
         </div>

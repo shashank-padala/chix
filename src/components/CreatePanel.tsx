@@ -101,61 +101,58 @@ export function CreatePanel({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="text-center mb-8">
-        <div className="inline-flex items-center gap-2 mb-3">
-          <SparklesIcon className="h-5 w-5 text-primary" />
-          <h3 className="text-2xl font-bold">Create Your Content</h3>
+    <div className="space-y-8">
+      {!generatedContent && (
+        <div className="text-center space-y-2">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-500 to-purple-600 mb-4 shadow-lg shadow-blue-500/25">
+            <SparklesIcon className="h-8 w-8 text-white" />
+          </div>
+          <h3 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Ready to create</h3>
+          <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+            Enter your thoughts below, pick a channel and tone, then hit generate to see magic happen.
+          </p>
         </div>
-        <p className="text-muted-foreground">
-          Share your thoughts and watch them transform into polished content
-        </p>
-      </div>
+      )}
 
       <div className="space-y-6">
         <div className="space-y-2">
-          <Label htmlFor="context" className="text-base font-medium">
+          <Label htmlFor="context" className="text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide">
             Your Thoughts
           </Label>
           <Textarea
             id="context"
             value={context}
             onChange={(e) => setContext(e.target.value)}
-            placeholder="Type your raw thoughts here... messy is totally okay. We'll polish it for you."
-            className="min-h-[180px] resize-none text-base"
+            placeholder="Dump your thoughts here... messy is okay. What happened today? What are you thinking about? What do you want to share?"
+            className="min-h-[200px] resize-none text-base bg-slate-50 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800 focus:border-blue-500 dark:focus:border-blue-500 focus:ring-blue-500/20"
             disabled={loading}
           />
-          <p className="text-sm text-muted-foreground">
-            Don't worry about formatting. Just dump your ideas and we'll handle the rest.
-          </p>
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <Label htmlFor="channel" className="text-base font-medium">
-              Platform
-            </Label>
-            <ChannelSelector
-              value={channel}
-              onValueChange={setChannel}
-              disabled={loading}
-            />
-          </div>
+        <div className="space-y-2">
+          <Label htmlFor="channel" className="text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide">
+            Channel
+          </Label>
+          <ChannelSelector
+            value={channel}
+            onValueChange={setChannel}
+            disabled={loading}
+          />
+        </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="tone" className="text-base font-medium">
-              Tone & Vibe
-            </Label>
-            <ToneSelector
-              value={tone}
-              onValueChange={setTone}
-              disabled={loading}
-            />
-          </div>
+        <div className="space-y-2">
+          <Label htmlFor="tone" className="text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide">
+            Tone / Vibe
+          </Label>
+          <ToneSelector
+            value={tone}
+            onValueChange={setTone}
+            disabled={loading}
+          />
         </div>
 
         {error && (
-          <div className="text-sm text-destructive bg-destructive/10 p-4 rounded-lg border border-destructive/20">
+          <div className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/20 p-4 rounded-xl border border-red-200 dark:border-red-900/50">
             {error}
           </div>
         )}
@@ -163,7 +160,7 @@ export function CreatePanel({
         <Button
           onClick={handleGenerate}
           disabled={loading || !context.trim() || !channel || !tone}
-          className="w-full h-12 text-base font-semibold"
+          className="w-full h-14 text-base font-semibold bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 hover:from-blue-700 hover:via-purple-700 hover:to-pink-700 text-white shadow-lg shadow-blue-500/25 hover:shadow-xl hover:shadow-blue-500/30 transition-all duration-200"
           size="lg"
         >
           {loading ? (
@@ -174,13 +171,13 @@ export function CreatePanel({
           ) : (
             <>
               <SparklesIcon className="h-5 w-5 mr-2" />
-              Generate Content
+              Generate Post
             </>
           )}
         </Button>
 
         {generatedContent && (
-          <div className="mt-8 pt-8 border-t border-border">
+          <div className="mt-8 pt-8 border-t border-slate-200 dark:border-slate-800">
             <ResultArea
               content={generatedContent}
               channel={channel}

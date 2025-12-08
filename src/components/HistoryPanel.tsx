@@ -32,13 +32,15 @@ export function HistoryPanel({ onItemClick }: HistoryPanelProps) {
       return
     }
 
+    const userId = user.id
+
     async function fetchHistory() {
       setLoading(true)
       try {
         const { data, error } = await supabase
           .from('content_history')
           .select('id, channel, tone, generated_content, context, created_at')
-          .eq('user_id', user.id)
+          .eq('user_id', userId)
           .order('created_at', { ascending: false })
           .limit(50)
 
