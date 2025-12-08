@@ -266,7 +266,7 @@ export function CreatePanel({
               id="context"
               value={context}
               onChange={(e) => setContext(e.target.value)}
-              placeholder="Dump your thoughts here... messy is okay. What happened today? What are you thinking about? What do you want to share?"
+              placeholder="Share your thoughts... messy is okay. What happened today? What are you thinking about? What do you want to share?"
               className="min-h-[180px] sm:min-h-[200px] resize-none text-sm sm:text-base bg-slate-50 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800 focus:border-blue-500 dark:focus:border-blue-500 focus:ring-blue-500/20 pr-12"
               disabled={loading || isRecording || isTranscribing}
             />
@@ -341,7 +341,6 @@ export function CreatePanel({
             />
           </div>
         )}
-      </div>
     </div>
   )
 }
