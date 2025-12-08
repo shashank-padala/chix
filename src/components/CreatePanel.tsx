@@ -9,7 +9,8 @@ import { ChannelSelector } from '@/components/ChannelSelector'
 import { ToneSelector } from '@/components/ToneSelector'
 import { ResultArea } from '@/components/ResultArea'
 import type { Channel, Tone } from '@/lib/openai/generate'
-import { Loader2, Sparkles as SparklesIcon } from 'lucide-react'
+import { Loader2, Sparkles as SparklesIcon, Mic, Square } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 interface CreatePanelProps {
   onGenerate: (context: string, channel: Channel, tone: Tone) => Promise<string>
@@ -33,8 +34,97 @@ export function CreatePanel({
   const [generatedContent, setGeneratedContent] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [isRecording, setIsRecording] = useState(false)
+  const [isSpeechSupported, setIsSpeechSupported] = useState(false)
   const hasAutoRetriedRef = useRef(false)
   const prevUserRef = useRef(user)
+  const recognitionRef = useRef<any>(null)
+  const interimTranscriptRef = useRef('')
+
+  // Check if speech recognition is supported
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+      setIsSpeechSupported(!!SpeechRecognition)
+    }
+  }, [])
+
+  // Initialize speech recognition
+  useEffect(() => {
+    if (typeof window !== 'undefined' && isSpeechSupported) {
+      const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+      const recognition = new SpeechRecognition()
+      
+      recognition.continuous = true
+      recognition.interimResults = true
+      recognition.lang = 'en-US'
+
+      recognition.onstart = () => {
+        setIsRecording(true)
+        interimTranscriptRef.current = ''
+      }
+
+      recognition.onresult = (event: any) => {
+        let interimTranscript = ''
+        let finalTranscript = ''
+
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const transcript = event.results[i][0].transcript
+          if (event.results[i].isFinal) {
+            finalTranscript += transcript + ' '
+          } else {
+            interimTranscript += transcript
+          }
+        }
+
+        interimTranscriptRef.current = interimTranscript
+        setContext((prev) => {
+          const currentText = prev.trim()
+          const newText = currentText ? `${currentText} ${finalTranscript}` : finalTranscript
+          return newText.trim()
+        })
+      }
+
+      recognition.onerror = (event: any) => {
+        console.error('Speech recognition error:', event.error)
+        if (event.error === 'no-speech') {
+          // User stopped speaking, that's okay
+        } else if (event.error === 'audio-capture') {
+          setError('No microphone found. Please check your microphone settings.')
+        } else if (event.error === 'not-allowed') {
+          setError('Microphone permission denied. Please allow microphone access.')
+        } else {
+          setError('Speech recognition error. Please try again.')
+        }
+        setIsRecording(false)
+      }
+
+      recognition.onend = () => {
+        setIsRecording(false)
+        // If there's interim text, add it to the context
+        if (interimTranscriptRef.current) {
+          setContext((prev) => {
+            const currentText = prev.trim()
+            const newText = currentText ? `${currentText} ${interimTranscriptRef.current}` : interimTranscriptRef.current
+            return newText.trim()
+          })
+          interimTranscriptRef.current = ''
+        }
+      }
+
+      recognitionRef.current = recognition
+    }
+
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop()
+        } catch (e) {
+          // Ignore errors when stopping
+        }
+      }
+    }
+  }, [isSpeechSupported])
 
   // Update state when initial values change (e.g., from pending generation)
   useEffect(() => {
@@ -100,6 +190,35 @@ export function CreatePanel({
     await handleGenerate()
   }
 
+  const startRecording = () => {
+    if (recognitionRef.current && !isRecording) {
+      try {
+        recognitionRef.current.start()
+      } catch (e) {
+        console.error('Error starting recognition:', e)
+        setError('Failed to start recording. Please try again.')
+      }
+    }
+  }
+
+  const stopRecording = () => {
+    if (recognitionRef.current && isRecording) {
+      try {
+        recognitionRef.current.stop()
+      } catch (e) {
+        console.error('Error stopping recognition:', e)
+      }
+    }
+  }
+
+  const toggleRecording = () => {
+    if (isRecording) {
+      stopRecording()
+    } else {
+      startRecording()
+    }
+  }
+
   return (
     <div className="space-y-8">
       {!generatedContent && (
@@ -116,17 +235,57 @@ export function CreatePanel({
 
       <div className="space-y-6">
         <div className="space-y-2">
-          <Label htmlFor="context" className="text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide">
-            Your Thoughts
-          </Label>
-          <Textarea
-            id="context"
-            value={context}
-            onChange={(e) => setContext(e.target.value)}
-            placeholder="Dump your thoughts here... messy is okay. What happened today? What are you thinking about? What do you want to share?"
-            className="min-h-[200px] resize-none text-base bg-slate-50 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800 focus:border-blue-500 dark:focus:border-blue-500 focus:ring-blue-500/20"
-            disabled={loading}
-          />
+          <div className="flex items-center justify-between">
+            <Label htmlFor="context" className="text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide">
+              Your Thoughts
+            </Label>
+            {isSpeechSupported && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={toggleRecording}
+                disabled={loading}
+                className={cn(
+                  "gap-2",
+                  isRecording && "bg-red-50 dark:bg-red-950/20 border-red-500 text-red-600 dark:text-red-400 animate-pulse"
+                )}
+              >
+                {isRecording ? (
+                  <>
+                    <Square className="h-4 w-4" />
+                    Stop Recording
+                  </>
+                ) : (
+                  <>
+                    <Mic className="h-4 w-4" />
+                    Voice Input
+                  </>
+                )}
+              </Button>
+            )}
+          </div>
+          <div className="relative">
+            <Textarea
+              id="context"
+              value={context}
+              onChange={(e) => setContext(e.target.value)}
+              placeholder="Dump your thoughts here... messy is okay. What happened today? What are you thinking about? What do you want to share?"
+              className="min-h-[200px] resize-none text-base bg-slate-50 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800 focus:border-blue-500 dark:focus:border-blue-500 focus:ring-blue-500/20 pr-12"
+              disabled={loading}
+            />
+            {isRecording && (
+              <div className="absolute top-3 right-3 flex items-center gap-2">
+                <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
+                <span className="text-xs text-red-600 dark:text-red-400 font-medium">Recording...</span>
+              </div>
+            )}
+          </div>
+          {isSpeechSupported && (
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              💡 Tip: Click "Voice Input" to speak your thoughts instead of typing
+            </p>
+          )}
         </div>
 
         <div className="space-y-2">
@@ -136,7 +295,7 @@ export function CreatePanel({
           <ChannelSelector
             value={channel}
             onValueChange={setChannel}
-            disabled={loading}
+            disabled={loading || isRecording}
           />
         </div>
 
@@ -147,7 +306,7 @@ export function CreatePanel({
           <ToneSelector
             value={tone}
             onValueChange={setTone}
-            disabled={loading}
+            disabled={loading || isRecording}
           />
         </div>
 
@@ -159,7 +318,7 @@ export function CreatePanel({
 
         <Button
           onClick={handleGenerate}
-          disabled={loading || !context.trim() || !channel || !tone}
+          disabled={loading || !context.trim() || !channel || !tone || isRecording}
           className="w-full h-14 text-base font-semibold bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 hover:from-blue-700 hover:via-purple-700 hover:to-pink-700 text-white shadow-lg shadow-blue-500/25 hover:shadow-xl hover:shadow-blue-500/30 transition-all duration-200"
           size="lg"
         >
